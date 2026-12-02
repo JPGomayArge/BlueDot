@@ -21,12 +21,15 @@ function filtra(v){
  // ocho Wikipedias. Los del volcado viejo no traen sitelinks y caen salvo los antiguos.
  if(v.tipo==='entidad'&&v.clase==='country')return null;   // la "fecha de fundacion" de un pais actual en Wikidata es arbitraria (España 1812, Japón 1890)
  if(v.category==='desastres'&&TERREMOTO.test(es+' '+en)&&v.year>=1800&&(v.sitelinks||0)<8)return null;
+ // Los demas desastres del siglo XX en adelante (explosiones, incendios, accidentes)
+ // necesitan cuatro Wikipedias en cualquier parte: el registro reciente es denso.
+ if(v.category==='desastres'&&v.year>=1900&&v.sitelinks!==undefined&&(v.sitelinks||0)<4)return null;
  // El liston por region: de Europa y Norteamerica hay registro de sobra, asi que
  // un suceso suyo posterior a 1500 necesita cinco Wikipedias y uno posterior a
  // 1950, diez; al resto del mundo no se le pide ninguna. Es la misma idea que las
  // cuotas del canon: el liston se pone segun cuanto se ha escrito de cada region.
  if(typeof v.lat==='number'){ const r=region(v.lat,v.lon); const occ=(r==='europa'||r==='norteamerica');
-  if(v.category==='personas'){ const min=occ?(v.year>=1900?100:60):(v.year>=1900?40:12); if((v.sitelinks||0)<min)return null }
+  if(v.category==='personas'){ const min=occ?(v.year>=1900?100:60):(v.year>=1900?30:12); if((v.sitelinks||0)<min)return null }
   else if(v.tipo==='entidad'){
    if(v.clase==='place first documented'&&(v.sitelinks||0)<15)return null;   // atolones e islotes "descubiertos": solo los que cuentan 15 Wikipedias
    if(occ&&(v.sitelinks||0)<(v.category==='ciencia'?20:35))return null }   // una iglesia o un pueblo europeo necesita 35 Wikipedias (un invento, 20); una mezquita suajili, las del extractor

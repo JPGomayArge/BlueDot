@@ -96,7 +96,18 @@ había unas 70 entre 433 personas y el fondo hereda el mismo desequilibrio de
 Wikidata. Ninguna entra por cuota: cada una gobernó, escribió, descubrió o
 encabezó algo que su región recuerda; 36 son anteriores a 1500 y una de cada
 cinco es europea. Cuando el lugar de nacimiento no se conoce, el pin va donde
-actuó y la nota lo dice. Con las cuatro, 2.810 entradas (559 personas).
+actuó y la nota lo dice. Con las cuatro, 2.810 entradas (559 personas). La
+quinta (`canon_15_tanda5.js`, 391 entradas, diciembre de 2026) va por los
+huecos que quedaban en la distribución del conjunto, no del canon: África,
+Asia central y Siberia, el Sudeste Asiático, Oceanía, el Caribe, y Asia
+oriental antes de 1500; 301 hechos y 90 personas (Sonni Alí, Cetshwayo,
+Cabral, Biko, Giáp, Hatta, Te Rauparaha, Rutherford, Mariátegui, Fanon,
+Rulfo…). La sexta (`canon_16_tanda6.js`, 70 hechos) es toda anterior a 1500 y
+toda fuera de Europa, porque la tabla de cobertura por siglos lo dejaba claro:
+en el siglo XIII el fondo tiene 743 pines en Europa y 15 en toda América, y
+Wikidata no puede dar más, porque son sociedades sin fechas al año; cada
+entrada lleva su "fecha aproximada". Con las seis, 3.271 entradas (649
+personas) y 3.906 pines; el conjunto, 68.510.
 
 ## La lista de control (`vitales.js`)
 
@@ -202,7 +213,24 @@ lo marcado:
   hallazgos pasan a `cultura` como "descubrimiento". Un invento sin
   coordenadas se ubica por el lugar del descubrimiento o por donde trabajó o
   nació su autor (`aprox`).
-- **Terremotos:** desde 1800 necesitan 8 Wikipedias (de 1.625 quedaron 340).
+- **Terremotos:** desde 1800 necesitan 8 Wikipedias (de 1.625 quedaron 340);
+  los demás desastres desde 1900, cuatro en cualquier parte.
+
+### Paso 3: hacia los 70.000
+
+Para crecer sin aflojar ningún listón europeo se añadieron raíces nuevas con
+umbral alto y elegidas por repartirse por el mundo: constituciones y leyes,
+clubes de fútbol, estadios, parques nacionales, cárceles, zoos, revistas,
+exposiciones universales, metros, túneles, fábricas, telescopios, satélites,
+santuarios sintoístas, templos hindúes, pagodas, palacios, torres, faros,
+obras escritas, poemas, manuscritos, festivales, himnos; y en sucesos, pruebas
+nucleares, grandes incendios, explosiones, huelgas y referéndums. Se probaron y
+se quitaron "agencia de gobierno" (su árbol de clases arrastra los municipios
+de EE. UU.), "premio" (cada categoría de los Óscar) y "mercado" (tiendas en
+línea). Las personas nacidas desde 1900 fuera de Europa y Norteamérica entran
+con 30 Wikipedias (antes 40). Resultado: 68.453 pines, Europa 23 %, la Edad
+Media 43 % europea (era 63 %), 17.881 personas con pin de nacimiento. Los 70.000
+redondos no se alcanzan sin bajar listones europeos, y no se bajan.
 
 ## Reglas de redacción
 

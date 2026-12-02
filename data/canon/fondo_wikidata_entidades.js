@@ -59,7 +59,7 @@ const RAICES=[
  ['Q484652','international organization','politica',['P571'],15,FUND],
  // sociedad: universidades, hospitales, movimientos, prensa
  ['Q3918','university','sociedad',['P571'],10,FUND],
- ['Q16917','hospital','sociedad',['P571'],25,FUND],
+ ['Q16917','hospital','sociedad',['P571'],15,FUND],
  ['Q49773','social movement','sociedad',['P571'],10,{es:'{}: nace el movimiento',en:'{} emerges'}],
  ['Q11032','newspaper','sociedad',['P571'],15,FUND],
  // ciencia
@@ -89,7 +89,7 @@ const RAICES=[
  ['Q12323','dam','economia',['P1619','P571'],20,INAU],
  ['Q12280','bridge','economia',['P1619','P571'],30,INAU],
  ['Q820477','mine','economia',['P571'],15,{es:'{}: apertura',en:'{} opens'}],
- ['Q1248784','airport','economia',['P1619','P571'],40,INAU],
+ ['Q1248784','airport','economia',['P1619','P571'],30,INAU],
  ['Q159719','power station','economia',['P1619','P571'],25,INAU],
  ['Q4830453','business','economia',['P571'],40,FUND],
  // cultura
@@ -100,8 +100,8 @@ const RAICES=[
  ['Q7075','library','cultura',['P571','P1619'],15,FUND],
  ['Q24354','theatre','cultura',['P1619','P571'],15,INAU],
  ['Q7725634','literary work','cultura',['P577'],25,PUBL],
- ['Q3305213','painting','cultura',['P571'],30,{es:'{}',en:'{}'}],
- ['Q860861','sculpture','cultura',['P571'],30,{es:'{}',en:'{}'}],
+ ['Q3305213','painting','cultura',['P571'],20,{es:'{}',en:'{}'}],
+ ['Q860861','sculpture','cultura',['P571'],20,{es:'{}',en:'{}'}],
  ['Q11424','film','cultura',['P577'],70,ESTR],
  ['Q2188189','musical work/composition','cultura',['P577','P571'],30,ESTR],
  ['Q41176','building','cultura',['P571','P1619'],45,CONS],
@@ -109,6 +109,51 @@ const RAICES=[
  ['Q7889','video game','cultura',['P577'],80,PUBL],
  // desastres: naufragios celebres (Titanic, Lusitania, San Jose, Vasa); bien datados y repartidos por todos los mares
  ['Q852190','shipwreck','desastres',['P585','P576'],15,{es:'{}: naufragio',en:'{} wrecked'}],
+ // --- paso 3 (hacia 70k): mas raices con umbral alto, elegidas por repartirse por el mundo ---
+ // Probadas y quitadas: 'government agency' (su arbol de clases arrastra los municipios de
+ // EE. UU.), 'award' (cada categoria de los Oscar), 'marketplace' (tiendas en linea), y las
+ // que no traian nada nuevo (operas y catedrales ya entran por obra musical y templo).
+ // politica y derecho
+ ['Q7755','constitution','politica',['P577','P571'],15,{es:'{}: promulgación',en:'{} enacted'}],
+ ['Q7748','legislation','politica',['P577','P571'],25,{es:'{}: promulgación',en:'{} enacted'}],
+ // sociedad: clubes, estadios, escuelas, parques nacionales, hospitales, carceles, zoos, juegos
+ ['Q476028','association football club','sociedad',['P571'],40,FUND],
+ ['Q483110','stadium','sociedad',['P1619','P571'],30,INAU],
+ ['Q3914','school','sociedad',['P571'],30,FUND],
+ ['Q46169','national park','sociedad',['P571'],20,{es:'{}: creación',en:'{} established'}],
+ ['Q40357','prison','sociedad',['P1619','P571'],25,INAU],
+ ['Q43501','zoo','sociedad',['P1619','P571'],25,INAU],
+ ['Q41298','magazine','sociedad',['P571'],25,FUND],
+ ['Q172754','world\'s fair','economia',['P580','P571'],20,{es:'{}',en:'{}'}],
+ // economia: metros, tuneles, fabricas, hoteles, mercados
+ ['Q5503','rapid transit','economia',['P1619','P571'],30,INAU],
+ ['Q44377','tunnel','economia',['P1619','P571'],25,INAU],
+ ['Q83405','factory','economia',['P1619','P571'],25,INAU],
+ ['Q27686','hotel','economia',['P1619','P571'],30,INAU],
+ // ciencia: telescopios, laboratorios, jardines botanicos, satelites, estaciones espaciales
+ ['Q4213','telescope','ciencia',['P571','P1619'],20,INAU],
+ ['Q483242','laboratory','ciencia',['P571'],20,FUND],
+ ['Q167346','botanical garden','ciencia',['P571','P1619'],20,FUND],
+ ['Q26540','artificial satellite','ciencia',['P619'],40,{es:'{}: lanzamiento',en:'{} launched'}],
+ ['Q25956','space station','ciencia',['P619','P571'],20,{es:'{}: lanzamiento',en:'{} launched'}],
+ // religion: catedrales, basilicas, santuarios sintoistas, templos hindues, gurdwaras, pagodas
+ ['Q2977','cathedral','religion',['P571','P1619'],15,CONS],
+ ['Q163687','basilica','religion',['P571','P1619'],15,CONS],
+ ['Q845945','Shinto shrine','religion',['P571'],8,CONS],
+ ['Q842402','Hindu temple','religion',['P571'],8,CONS],
+ ['Q199451','pagoda','religion',['P571'],8,CONS],
+ // cultura: palacios, torres, faros, rascacielos, plazas, libros, obras de teatro, poemas, operas, manuscritos, festivales, premios, himnos
+ ['Q16560','palace','cultura',['P571','P1619'],20,CONS],
+ ['Q12518','tower','cultura',['P571','P1619'],30,CONS],
+ ['Q39715','lighthouse','cultura',['P571','P1619'],25,CONS],
+ ['Q11303','skyscraper','cultura',['P1619','P571'],40,INAU],
+ ['Q174782','square','cultura',['P571'],25,{es:'{}',en:'{}'}],
+ ['Q47461344','written work','cultura',['P577'],35,PUBL,true],
+ ['Q25379','play','cultura',['P1191','P577'],30,ESTR],
+ ['Q5185279','poem','cultura',['P577','P571'],30,PUBL],
+ ['Q87167','manuscript','cultura',['P571'],20,{es:'{}',en:'{}'}],
+ ['Q132241','festival','cultura',['P571'],25,{es:'{}: primera edición',en:'{} first held'}],
+ ['Q23691','national anthem','cultura',['P571','P577'],15,{es:'{}: adopción',en:'{} adopted'}],
 ];
 // Lo que el arbol de clases arrastra y no es historia: las diocesis (cuelgan de
 // "orden religiosa"), las federaciones deportivas (de "organizacion internacional"),

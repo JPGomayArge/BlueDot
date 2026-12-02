@@ -1057,14 +1057,26 @@ const Paquetes = {
     const out = [];
     for (const r of obj.e) {
       const es = r[4] || '', en = r[5] || es;
-      out.push({
+      const ev = {
         id: r[0], year: r[1], lat: r[2], lon: r[3],
         labels: { es, en }, category: r[6], importance: 1, reg: r[7] || undefined,
         wikiTitles: { es: r[9] || es, en: r[10] || en },
         wikidataId: r[8] || undefined, aprox: r[11] || undefined, fin: r[12] || undefined, fechaAprox: r[13] === 's' ? 'siglo' : r[13] === 'd' ? 'decada' : undefined,
         fondo: 1, fuente: r[8] ? 'wikidata:Q' + String(r[8]).replace(/^Q/, '') : 'wikidata',
         alta: obj.fecha || null, autor: 'wikidata', revisado: null,
-      });
+      };
+      // Personas del fondo: dos pines enlazados (nacimiento y muerte). El pin
+      // gemelo viaja compacto como "anio|lat|lon|lugar" y su id se deduce.
+      if (r[14] === 'n' || r[14] === 'd') {
+        ev.momento = r[14] === 'n' ? 'nac' : 'def';
+        ev.persona = es.replace(/: (nacimiento|muerte)$/, '');
+        if (r[15]) ev.lugar = r[15];
+        if (r[16]) {
+          const o = String(r[16]).split('|');
+          ev.otro = { id: ev.momento === 'nac' ? r[0].replace(/_nac$/, '_def') : r[0].replace(/_def$/, '_nac'), year: +o[0], lat: +o[1], lon: +o[2], lugar: o[3] || undefined };
+        }
+      }
+      out.push(ev);
     }
     return out;
   },
@@ -5493,12 +5505,16 @@ async function fetchWikiDataUncached(searchTitle, event) {
         wikidataUrl: wd.wikidataUrl,
         causas: null,
         consecuencias: null,
+        qid: wikidataId,
       };
     }
-    return { extract:null, wikiUrl:null, wikidataUrl:null, causas:null, consecuencias:null };
+    return { extract:null, wikiUrl:null, wikidataUrl:null, causas:null, consecuencias:null, qid: wikidataId };
   }
 
   const wikiUrl = sumData.content_urls?.mobile?.page || null;
+  // El item de Wikidata del articulo: para la ficha de datos de los eventos del
+  // canon, que no traen wikidataId propio.
+  const qid = wikidataId || sumData.wikibase_item || null;
   const normalizedTitle = sumData.titles?.normalized || sumData.title;
 
   // Fetch mobile-sections once: grab full intro text + causas/consecuencias
@@ -5533,14 +5549,14 @@ async function fetchWikiDataUncached(searchTitle, event) {
       }
     }
   } catch (_) {}
-  return { extract, wikiUrl, causas, consecuencias };
+  return { extract, wikiUrl, causas, consecuencias, qid };
 }
 
 // "Al mismo tiempo" — 100% local, sin API, accionable
 function getMientras(event, allEvents, activeCategories) {
   const toItem = ev => ({
     id:        ev.id,
-    titulo:    ev.labels?.es || ev.label || ev.id,
+    titulo:    (ev.persona && ev.momento === 'nac') ? ev.persona : (ev.labels?.es || ev.label || ev.id),
     year:      ev.year,
     lat:       ev.lat,
     lon:       ev.lon,
@@ -5548,17 +5564,34 @@ function getMientras(event, allEvents, activeCategories) {
     yearDelta: ev.year - event.year,
   });
   const activeCats = activeCategories && activeCategories.length > 0 ? activeCategories : null;
-  const byWindow = (window, minImp) =>
+  const otroPin = event.otro && event.otro.id;
+  const byWindow = (window, minImp, extra) =>
     allEvents
       .filter(ev =>
-        ev.id !== event.id &&
+        ev.id !== event.id && ev.id !== otroPin &&
         Math.abs(ev.year - event.year) <= window &&
         (ev.importance||3) >= minImp &&
-        (!activeCats || activeCats.includes(ev.category))
+        (!activeCats || activeCats.includes(ev.category)) &&
+        (!extra || extra(ev))
       )
       .sort((a,b) => (b.importance||3) - (a.importance||3))
       .slice(0,4)
       .map(toItem);
+  // Una persona: primero quienes nacieron por las mismas fechas (contemporaneos),
+  // y si no hay bastantes, lo que pasaba en el mundo.
+  if (event.persona) {
+    const nacidos = ev => ev.momento === 'nac';
+    const c = byWindow(3, 2, nacidos); if (c.length >= 2) return c;
+    const c2 = byWindow(10, 3, nacidos); if (c2.length >= 2) return c2;
+  }
+  // Un periodo (una guerra larga, un proceso): lo que ocurrio mientras duraba.
+  if (event.fin && event.fin > event.year) {
+    const dentro = allEvents
+      .filter(ev => ev.id !== event.id && ev.year >= event.year && ev.year <= event.fin && (ev.importance||3) >= 3 && !(ev.fin && ev.fin > ev.year) && (!activeCats || activeCats.includes(ev.category)))
+      .sort((a,b) => (b.importance||3) - (a.importance||3) || a.year - b.year)
+      .slice(0,4).map(toItem);
+    if (dentro.length >= 2) return dentro;
+  }
   const exact = byWindow(0, 2);
   if (exact.length >= 2) return exact;
   const near = byWindow(2, 2);
@@ -5586,32 +5619,212 @@ function AskAIButton({ onPress, color }) {
   );
 }
 
+// ─── Tipo de evento ──────────────────────────────────────────────────────────
+// La tarjeta no es la misma para una batalla, una universidad que se funda, un
+// invento o el nacimiento de alguien. El tipo se deduce de lo que ya viaja en
+// el evento, sin red: el sufijo de plantilla que ponen los extractores
+// ("Universidad de Salamanca: fundación"), el momento de una persona, el
+// rango de años (fin) o palabras del título. Cada tipo dice que rotulo lleva
+// la cabecera y que datos de Wikidata merece la pena enseñar (ver
+// fetchWikidataFacts). Sin tipo claro, manda la categoria.
+const SUFIJOS_TIPO = [
+  [/: fundación$/i, 'fundacion'], [/: construcción$/i, 'construccion'], [/: inauguración$/i, 'inauguracion'],
+  [/: publicación$/i, 'publicacion'], [/: estreno$/i, 'estreno'], [/: descubrimiento o invención$/i, 'invento'],
+  [/: descubrimiento$/i, 'descubrimiento'], [/: primer registro documentado$/i, 'registro'], [/: naufragio$/i, 'naufragio'],
+  [/: erección$/i, 'monumento'], [/: apertura$/i, 'apertura'], [/: creación$/i, 'creacion'], [/: redacción$/i, 'redaccion'],
+  [/: nace el movimiento$/i, 'movimiento'], [/: nacimiento$/i, 'nacimiento'], [/: muerte$/i, 'muerte'],
+];
+const PALABRAS_TIPO = [
+  [/^(batalla|sitio|asedio|cerco|toma|combate|desembarco|bombardeo|ofensiva|incursión|incursion|battle|siege|raid|landing|bombardment)\b/i, 'batalla'],
+  [/\b(masacre|matanza|pogromo|genocidio|massacre|pogrom|genocide)\b/i, 'masacre'],
+  [/\b(atentado|magnicidio|asesinato|bombing|assassination)\b/i, 'atentado'],
+  [/\b(tratado|paz de|acuerdo|armisticio|convención|convencion|concordato|pacto|treaty|armistice|peace of)\b/i, 'tratado'],
+  [/\b(golpe de estado|golpe|autogolpe|pronunciamiento|coup)\b/i, 'golpe'],
+  [/\b(revolución|revolucion|revolution)\b/i, 'revolucion'],
+  [/\b(revuelta|rebelión|rebelion|levantamiento|motín|motin|insurrección|insurreccion|sublevación|sublevacion|alzamiento|revolt|rebellion|uprising|mutiny|insurrection)\b/i, 'revuelta'],
+  [/\b(independencia|independence)\b/i, 'independencia'],
+  [/\b(guerra|guerras|campaña|conquista|cruzada|invasión|invasion|expedición militar|war|wars|crusade|conquest|campaign)\b/i, 'guerra'],
+  [/\b(terremoto|sismo|seísmo|seismo|temblor|earthquake)\b/i, 'terremoto'],
+  [/\b(erupción|erupcion|volcán|volcan|eruption)\b/i, 'erupcion'],
+  [/\b(epidemia|pandemia|peste|cólera|colera|gripe|brote|viruela|fiebre|epidemic|pandemic|plague|outbreak|cholera)\b/i, 'epidemia'],
+  [/\b(hambruna|hambrunas|famine)\b/i, 'hambruna'],
+  [/\b(inundación|inundacion|inundaciones|huracán|huracan|ciclón|ciclon|tifón|tifon|tsunami|maremoto|tormenta|sequía|sequia|incendio|flood|hurricane|cyclone|typhoon|storm|drought|fire|avalancha|avalanche|landslide)\b/i, 'tormenta'],
+  [/\b(naufragio|hundimiento|shipwreck|sinking)\b/i, 'naufragio'],
+  [/\b(expedición|expedicion|viaje|circunnavegación|circunnavegacion|travesía|travesia|exploración|exploracion|expedition|voyage)\b/i, 'expedicion'],
+  [/\b(manifestación|manifestacion|protesta|huelga|marcha|disturbios|motines|protest|strike|riot|riots|demonstration)\b/i, 'protesta'],
+  [/\b(elección|eleccion|elecciones|referéndum|referendum|plebiscito|election|elections)\b/i, 'eleccion'],
+  [/\b(coronación|coronacion|coronation)\b/i, 'coronacion'],
+  [/\b(concilio|sínodo|sinodo|cisma|council|synod|schism)\b/i, 'concilio'],
+  [/\b(conferencia|cumbre|congreso|conference|summit|congress)\b/i, 'conferencia'],
+  [/\b(fundación|fundacion)\b/i, 'fundacion'],
+  [/\b(descubrimiento|descubre)\b/i, 'descubrimiento'],
+  [/\b(invento|invención|invencion|patente)\b/i, 'invento'],
+];
+// rotulo: lo que dice la cabecera. props: que pedir a Wikidata, en orden.
+const TIPOS_EVENTO = {
+  nacimiento:    { rotulo:'Nacimiento',          props:['P106','P800'] },
+  muerte:        { rotulo:'Muerte',              props:['P106','P800'] },
+  batalla:       { rotulo:'Batalla',             props:['P361','P710','P1346','P1120'] },
+  guerra:        { rotulo:'Guerra',              props:['P361','P710','P1346','P1120'] },
+  masacre:       { rotulo:'Masacre',             props:['P1120','P710','P361','P828'] },
+  atentado:      { rotulo:'Atentado',            props:['P1120','P1339','P710','P361'] },
+  tratado:       { rotulo:'Tratado',             props:['P1891','P710','P361'] },
+  golpe:         { rotulo:'Golpe de Estado',     props:['P710','P1346','P1120','P361'] },
+  revolucion:    { rotulo:'Revolución',          props:['P710','P1346','P1120','P828'] },
+  revuelta:      { rotulo:'Revuelta',            props:['P710','P1346','P1120','P828'] },
+  independencia: { rotulo:'Independencia',       props:['P710','P361'] },
+  eleccion:      { rotulo:'Elección',            props:['P710','P1346'] },
+  coronacion:    { rotulo:'Coronación',          props:['P710'] },
+  concilio:      { rotulo:'Concilio',            props:['P710','P361'] },
+  conferencia:   { rotulo:'Conferencia',         props:['P710','P361'] },
+  protesta:      { rotulo:'Protesta',            props:['P710','P1120','P828','P361'] },
+  terremoto:     { rotulo:'Terremoto',           props:['P2528','P1120','P1339'] },
+  erupcion:      { rotulo:'Erupción',            props:['P1120','P361'] },
+  epidemia:      { rotulo:'Epidemia',            props:['P1120','P828','P361'] },
+  hambruna:      { rotulo:'Hambruna',            props:['P1120','P828'] },
+  tormenta:      { rotulo:'Desastre',            props:['P1120','P1339'] },
+  naufragio:     { rotulo:'Naufragio',           props:['P1120','P828'] },
+  expedicion:    { rotulo:'Expedición',          props:['P710','P1427','P1444','P361'] },
+  invento:       { rotulo:'Invento o descubrimiento', props:['P61','P17'] },
+  descubrimiento:{ rotulo:'Descubrimiento',      props:['P61','P17'] },
+  registro:      { rotulo:'Primer registro documentado', props:['P17'] },
+  fundacion:     { rotulo:'Fundación',           props:['P112','P576','P17'] },
+  apertura:      { rotulo:'Apertura',            props:['P112','P576','P17'] },
+  creacion:      { rotulo:'Creación',            props:['P112','P576','P17'] },
+  movimiento:    { rotulo:'Nace un movimiento',  props:['P112','P576','P17'] },
+  construccion:  { rotulo:'Construcción',        props:['P84','P112','P576','P17'] },
+  inauguracion:  { rotulo:'Inauguración',        props:['P84','P112','P576','P17'] },
+  monumento:     { rotulo:'Monumento',           props:['P84','P170','P17'] },
+  publicacion:   { rotulo:'Publicación',         props:['P50','P170','P136'] },
+  redaccion:     { rotulo:'Redacción',           props:['P50','P170'] },
+  estreno:       { rotulo:'Estreno',             props:['P57','P86','P170'] },
+  periodo:       { rotulo:'Periodo',             props:['P361','P710','P1120'] },
+  general:       { rotulo:'',                    props:['P361','P710','P17'] },
+};
+function tipoDeEvento(event) {
+  const titulo = event.labels?.es || event.label || '';
+  if (event.momento) return event.momento === 'nac' ? 'nacimiento' : 'muerte';
+  for (const [re, t] of SUFIJOS_TIPO) if (re.test(titulo)) return t;
+  for (const [re, t] of PALABRAS_TIPO) if (re.test(titulo)) return t;
+  if (event.fin && event.fin > event.year) return 'periodo';
+  return 'general';
+}
+// "Universidad de Salamanca: fundación" se enseña como "Universidad de
+// Salamanca" con el rotulo FUNDACIÓN en la cabecera; el titulo del canon,
+// escrito a mano, se deja como esta.
+function tituloSinSufijo(titulo) {
+  for (const [re] of SUFIJOS_TIPO) if (re.test(titulo)) return titulo.replace(re, '');
+  return titulo;
+}
+
+// ─── Ficha de Wikidata ───────────────────────────────────────────────────────
+// Lo que Wikidata sabe de un suceso y Wikipedia no cuenta en el primer parrafo:
+// los bandos y las bajas de una batalla, la magnitud de un terremoto, quien
+// fundo la universidad y si sigue existiendo, el oficio de una persona. Dos
+// peticiones como mucho (el item y las etiquetas de lo que enlaza), con la
+// misma cache de sesion que el resto. Devuelve { descripcion, filas } o null.
+const ETIQUETAS_PROP = {
+  P361:'Parte de', P710:'Participantes', P1346:'Vencedor', P1120:'Muertes', P1339:'Heridos', P2528:'Magnitud',
+  P828:'Causa', P1891:'Firmantes', P61:'Descubridor o inventor', P17:'País', P112:'Fundador', P84:'Arquitecto',
+  P576:'Disolución', P170:'Autor', P50:'Autor', P86:'Compositor', P57:'Director', P136:'Género',
+  P106:'Ocupación', P800:'Obra destacada', P1427:'Punto de partida', P1444:'Destino',
+};
+const MAX_VALORES_PROP = 3;
+function fmtNumeroEs(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+function anioDeWikidata(t) { const m = /^([+-]\d+)-/.exec(t || ''); if (!m) return null; const y = parseInt(m[1], 10); return y < 0 ? `${Math.abs(y)} a.C.` : String(y); }
+function fetchWikidataFacts(qid, tipo) {
+  if (!qid) return Promise.resolve(null);
+  const id = 'Q' + String(qid).replace(/^Q/, '');
+  return withWikiCache('facts:' + id + ':' + tipo, () => fetchWikidataFactsUncached(id, tipo));
+}
+async function fetchWikidataFactsUncached(id, tipo) {
+  try {
+    const props = (TIPOS_EVENTO[tipo] || TIPOS_EVENTO.general).props;
+    const res = await fetch(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${id}&props=claims|descriptions&languages=es|en&format=json&origin=*`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const ent = data.entities?.[id];
+    if (!ent || ent.missing !== undefined) return null;
+    const descripcion = ent.descriptions?.es?.value || ent.descriptions?.en?.value || null;
+    const pendientes = [];   // [prop, [valores crudos]]
+    const qids = new Set();
+    for (const p of props) {
+      const claims = (ent.claims?.[p] || []).filter(c => c.rank !== 'deprecated' && c.mainsnak?.snaktype === 'value');
+      if (!claims.length) continue;
+      // los valores "preferred" primero (Wikidata los usa para el dato vigente)
+      claims.sort((a, b) => (b.rank === 'preferred') - (a.rank === 'preferred'));
+      const vals = claims.slice(0, MAX_VALORES_PROP).map(c => c.mainsnak.datavalue);
+      for (const v of vals) if (v.type === 'wikibase-entityid') qids.add(v.value.id);
+      pendientes.push([p, vals, claims.length]);
+    }
+    if (!pendientes.length) return descripcion ? { descripcion, filas: [] } : null;
+    const etiquetas = {};
+    if (qids.size) {
+      const ids = Array.from(qids).slice(0, 50).join('|');
+      try {
+        const r2 = await fetch(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${ids}&props=labels&languages=es|en&format=json&origin=*`);
+        if (r2.ok) { const d2 = await r2.json(); for (const [k, e] of Object.entries(d2.entities || {})) etiquetas[k] = e.labels?.es?.value || e.labels?.en?.value || null; }
+      } catch (_) {}
+    }
+    const filas = [];
+    for (const [p, vals, total] of pendientes) {
+      const textos = vals.map(v => {
+        if (v.type === 'wikibase-entityid') return etiquetas[v.value.id] || null;
+        if (v.type === 'quantity') return fmtNumeroEs(parseFloat(v.value.amount));
+        if (v.type === 'time') return anioDeWikidata(v.value.time);
+        if (v.type === 'string') return v.value;
+        if (v.type === 'monolingualtext') return v.value.text;
+        return null;
+      }).filter(Boolean);
+      if (!textos.length) continue;
+      let valor = textos.join(', ');
+      if (total > MAX_VALORES_PROP) valor += ` y ${total - MAX_VALORES_PROP} más`;
+      filas.push({ prop: p, etiqueta: ETIQUETAS_PROP[p] || p, valor });
+    }
+    // Sin fecha de disolucion no se afirma que algo "sigue existiendo": Wikidata
+    // calla a menudo sobre lo que cerro, y el mapa no inventa.
+    return { descripcion, filas };
+  } catch (_) { return null; }
+}
+
 // ─── Event Card ───────────────────────────────────────────────────────────────
 function EventCard({ event, onClose, activeCategories, onAskAI }) {
   const { fontSize, palette } = useContext(SettingsContext);
   const [info,       setInfo]       = useState({ extract:null, wikiUrl:null, wikidataUrl:null, causas:null, consecuencias:null });
+  const [ficha,      setFicha]      = useState(null);   // datos de Wikidata segun el tipo (ver fetchWikidataFacts)
   const [mientras,   setMientras]   = useState([]);
   const [loadingWiki, setLoadingWiki] = useState(true);
   const slideAnim = useRef(new Animated.Value(350)).current;
   const opacAnim  = useRef(new Animated.Value(0)).current;
   const color = (palette || CATEGORY_COLORS)[event.category] || '#378ADD';
   const hasCauses = CATS_WITH_CAUSES.includes(event.category);
+  const tipo = tipoDeEvento(event);
+  const tipoMeta = TIPOS_EVENTO[tipo] || TIPOS_EVENTO.general;
+  const esPeriodo = !!(event.fin && event.fin > event.year);
 
   useEffect(() => {
     setLoadingWiki(true);
     setInfo({ extract:null, wikiUrl:null, wikidataUrl:null, causas:null, consecuencias:null });
+    setFicha(null);
 
     Animated.parallel([
       Animated.spring(slideAnim, { toValue:0, useNativeDriver:true, tension:75, friction:12 }),
       Animated.timing(opacAnim,  { toValue:1, duration:200, useNativeDriver:true }),
     ]).start();
 
-    // Wikipedia: summary + causas/consecuencias desde secciones
+    // Wikipedia: summary + causas/consecuencias desde secciones. Despues, con el
+    // item de Wikidata (el propio del evento o el del articulo), la ficha por tipo.
     const wikiTitle = event.wikiTitles?.es || event.wikiTitles?.en || event.wikiTitle || event.labels?.es || event.label;
-    fetchWikiData(wikiTitle, event).then(d => { setInfo(d); setLoadingWiki(false); });
+    let vivo = true;
+    const pideFicha = (qid) => fetchWikidataFacts(qid, tipo).then(f => { if (vivo && f) setFicha(f); }).catch(() => {});
+    if (event.wikidataId) pideFicha(event.wikidataId);   // en paralelo con Wikipedia
+    fetchWikiData(wikiTitle, event).then(d => { if (!vivo) return; setInfo(d); setLoadingWiki(false);
+      if (!event.wikidataId && d?.qid) pideFicha(d.qid);   // el canon no trae item: se toma el del articulo
+    }).catch(() => { if (vivo) setLoadingWiki(false); });
 
     // "Al mismo tiempo" — instantáneo, sin API, desde JSON local
     setMientras(getMientras(event, EVENTS, activeCategories));
+    return () => { vivo = false; };
   }, [event.id]);
 
   const close = () => {
@@ -5634,6 +5847,18 @@ function EventCard({ event, onClose, activeCategories, onAskAI }) {
   // to recognize the proper noun instead of guessing wrong.
   const evLabelAlt = event.labels?.en;
   const evLabelForAI = (evLabelAlt && evLabelAlt !== evLabelEs) ? `${evLabelEs} [${evLabelAlt}]` : evLabelEs;
+  // Cabecera segun el tipo: "FUNDACIÓN · 1218 D.C." y el nombre limpio debajo.
+  const tituloCard = event.persona && event.momento ? (event.persona || tituloSinSufijo(evLabelEs)) : tituloSinSufijo(evLabelEs);
+  const cabecera = (tipoMeta.rotulo ? tipoMeta.rotulo + ' · ' : '') + evYearStr;
+  const duracion = esPeriodo ? (event.fin - event.year) : 0;
+  // Edad al morir, solo con año: se dice "unos" porque puede bailar un año.
+  const edad = event.persona && event.otro ? Math.abs(event.otro.year - event.year) : null;
+  const tituloMientras = event.persona ? 'Contemporáneos' : esPeriodo ? 'Durante este periodo' : 'Al mismo tiempo';
+  // Lo que la ficha dice sin red: duracion de un periodo, edad de una persona.
+  const filasLocales = [];
+  if (esPeriodo) filasLocales.push({ prop:'duracion', etiqueta:'Duración', valor: duracion === 1 ? '1 año' : `${duracion} años` });
+  if (edad !== null && edad > 0) filasLocales.push({ prop:'edad', etiqueta:'Vivió', valor:`unos ${edad} años` });
+  const filasFicha = filasLocales.concat((ficha && ficha.filas) || []);
 
   return (
     <Animated.View style={[cardStyles.backdrop, { opacity: opacAnim }]} pointerEvents="box-none">
@@ -5642,8 +5867,9 @@ function EventCard({ event, onClose, activeCategories, onAskAI }) {
         <View style={[cardStyles.accentBar, { backgroundColor: color }]} />
         <View style={cardStyles.header}>
           <View style={{ flex:1 }}>
-            <Text style={cardStyles.yearLbl}>{event.momento ? (event.momento === 'nac' ? 'Nacimiento · ' : 'Muerte · ') : ''}{evYearStr}</Text>
-            <Text style={cardStyles.titleLbl}>{event.labels?.es || event.label}</Text>
+            <Text style={cardStyles.yearLbl}>{cabecera}</Text>
+            <Text style={cardStyles.titleLbl}>{tituloCard}</Text>
+            {ficha && ficha.descripcion ? <Text style={cardStyles.descLbl} numberOfLines={2}>{ficha.descripcion}</Text> : null}
           </View>
           <Pressable onPress={close} style={cardStyles.closeBtn}>
             <Text style={cardStyles.closeTxt}>✕</Text>
@@ -5658,14 +5884,14 @@ function EventCard({ event, onClose, activeCategories, onAskAI }) {
         {event.persona && (
           <View style={{ paddingHorizontal:20, paddingTop:10 }}>
             {event.por ? <Text style={cardStyles.summaryTxt}>{event.por}</Text> : null}
-            <View style={{ flexDirection:'row', gap:12, marginTop:8 }}>
+            <View style={{ flexDirection:'row', gap:12, marginTop:event.por ? 0 : 8 }}>
               <View style={{ flex:1 }}>
                 <Text style={cardStyles.contextLabel}>{event.momento === 'nac' ? 'NACIMIENTO' : 'MUERTE'}</Text>
                 <Text style={cardStyles.contextText}>{event.lugar ? event.lugar + ', ' : ''}{evYearStr}</Text>
               </View>
               {event.otro && (
                 <TouchableOpacity style={{ flex:1 }} activeOpacity={0.7}
-                  onPress={() => onClose && onClose({ navigateTo: { id: event.otro.id } })}>
+                  onPress={() => onClose && onClose({ navigateTo: { id: event.otro.id, year: event.otro.year } })}>
                   <Text style={cardStyles.contextLabel}>{event.momento === 'nac' ? 'MUERTE' : 'NACIMIENTO'}</Text>
                   <Text style={[cardStyles.contextText, { color }]}>{event.otro.lugar ? event.otro.lugar + ', ' : ''}{event.otro.year < 0 ? Math.abs(event.otro.year) + ' a.C.' : event.otro.year + ' d.C.'} · Ir →</Text>
                 </TouchableOpacity>
@@ -5684,6 +5910,24 @@ function EventCard({ event, onClose, activeCategories, onAskAI }) {
 
         <ScrollView style={cardStyles.body} showsVerticalScrollIndicator={false} bounces={false}>
 
+          {/* ── Ficha segun el tipo: duracion, edad, y lo que Wikidata sabe ── */}
+          {filasFicha.length > 0 && (
+            <View style={cardStyles.fichaGrid}>
+              {filasFicha.map(f => (
+                <View key={f.prop} style={[cardStyles.fichaCelda, { borderColor: color + '33' }]}>
+                  <Text style={cardStyles.fichaEtiqueta}>{f.etiqueta.toUpperCase()}</Text>
+                  <Text style={cardStyles.fichaValor} numberOfLines={3}>{f.valor}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+          {/* ── Avisos propios del tipo: fechas por siglo, "descubrimientos" ── */}
+          {event.fechaAprox ? (
+            <Text style={cardStyles.avisoTipo}>{event.fechaAprox === 'siglo' ? 'Fecha aproximada: Wikidata solo la conoce por el siglo.' : 'Fecha aproximada: Wikidata solo la conoce por la década.'}</Text>
+          ) : null}
+          {tipo === 'registro' ? (
+            <Text style={cardStyles.avisoTipo}>La fecha es la del primer registro escrito que recoge Wikidata, casi siempre europeo. Quien vivía allí lo conocía desde mucho antes.</Text>
+          ) : null}
           {event.nota ? <Text style={[cardStyles.summaryTxt, { fontStyle:'italic', marginBottom:8 }]}>{event.nota}</Text> : null}
           {/* ── Resumen Wikipedia ───────────────────────────────────── */}
           {loadingWiki ? (
@@ -5724,7 +5968,7 @@ function EventCard({ event, onClose, activeCategories, onAskAI }) {
             <View style={cardStyles.contextSection}>
               <View style={{flexDirection:"row",alignItems:"center",gap:6,marginBottom:12}}>
                 <Globe size={14} color="rgba(255,255,255,0.70)" weight="fill" />
-                <Text style={cardStyles.contextTitle}>Al mismo tiempo</Text>
+                <Text style={cardStyles.contextTitle}>{tituloMientras}</Text>
               </View>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}
                 contentContainerStyle={{ gap:10, paddingRight:4 }}>
@@ -8723,8 +8967,7 @@ export default function BlueDotApp() {
     setSelectedEvent(null);
     globeRef.current?.postMessage(JSON.stringify({ type:'unlockRotation' }));
     if (opts?.navigateTo) {
-      const target = EVENTS.find(ev => ev.id === opts.navigateTo.id);
-      if (target) {
+      const irA = (target) => {
         // Sync year to the target event before opening its card
         const targetYear = target.year;
         yearRef.current = targetYear;
@@ -8732,6 +8975,20 @@ export default function BlueDotApp() {
         setStoreYear(targetYear);
         sendPins(targetYear, activeCatRef.current, toleranceRef.current, true);
         setTimeout(() => openEvent(target), 120);
+      };
+      const target = EVENTS.find(ev => ev.id === opts.navigateTo.id);
+      if (target) { irA(target); return; }
+      // El pin gemelo de una persona del fondo puede estar en el paquete de otro
+      // siglo: si ese paquete esta descargado pero no cargado, se carga y se salta;
+      // si no esta descargado, al menos se mueve el tiempo hasta ese año.
+      if (typeof opts.navigateTo.year === 'number') {
+        const y = opts.navigateTo.year;
+        Paquetes.asegurar(y, toleranceRef.current);
+        setTimeout(() => {
+          const t2 = EVENTS.find(ev => ev.id === opts.navigateTo.id);
+          if (t2) irA(t2);
+          else { yearRef.current = y; setYear(y); setStoreYear(y); sendPins(y, activeCatRef.current, toleranceRef.current, true); }
+        }, 350);
         return;
       }
     }
@@ -9518,6 +9775,12 @@ const cardStyles = StyleSheet.create({
   contextText: {
     color:'rgba(255,255,255,0.82)', fontSize:13, lineHeight:21,
   },
+  descLbl:     { color:'rgba(255,255,255,0.50)', fontSize:13, lineHeight:18, marginTop:6 },
+  fichaGrid:   { flexDirection:'row', flexWrap:'wrap', gap:8, paddingTop:10, paddingBottom:4 },
+  fichaCelda:  { minWidth:'45%', flexGrow:1, flexBasis:'45%', paddingVertical:9, paddingHorizontal:12, borderRadius:12, borderWidth:0.5, backgroundColor:'rgba(255,255,255,0.04)' },
+  fichaEtiqueta:{ color:'rgba(255,255,255,0.45)', fontSize:9.5, fontWeight:'700', letterSpacing:1.2, marginBottom:3 },
+  fichaValor:  { color:'rgba(255,255,255,0.88)', fontSize:13, lineHeight:18, fontWeight:'600' },
+  avisoTipo:   { color:'rgba(255,255,255,0.45)', fontSize:11.5, lineHeight:16, fontStyle:'italic', paddingTop:8 },
   contemporaryChip: {
     width:160, padding:12, borderRadius:14,
     backgroundColor:'rgba(255,255,255,0.04)',

@@ -54,6 +54,12 @@ const RAICES=[
  ['Q175331','demonstration'],
  ['Q290178','financial crisis'],
  ['Q1621981','maritime disaster'],
+ // paso 3 (hacia 70k)
+ ['Q210112','nuclear weapons test'],
+ ['Q168983','conflagration'],
+ ['Q179057','explosion'],
+ ['Q49776','strike action'],
+ ['Q43109','referendum'],
 ];
 const RAICES_PRUEBA=[['Q178561','battle'],['Q7944','earthquake']];
 
@@ -61,11 +67,11 @@ const RAICES_PRUEBA=[['Q178561','battle'],['Q7944','earthquake']];
 // Por palabras de la etiqueta inglesa de la clase. La primera regla que
 // encaja gana; lo que no encaja en ninguna va a 'politica' y queda marcado en
 // el informe para decidirlo a mano.
-const TIRAR=/\b(feme murders|murder|homicide|killing|shooting|shootout|kidnapping|abduction|robbery|burglary|lynching|suicide|assault|hijacking|hostage|stabbing|poisoning|arson|fraud|scandal|official trip|state funeral|funeral|wedding|election|by-election|tournament|championship|season|match|race|cup|league|award|ceremony|concert|tour|album|film|episode|exhibition match|grand prix|marathon|regatta|olympic|paralympic|games|contest|pageant|conference call)\b/i;
+const TIRAR=/\b(popular initiative|ballot proposition|ballot measure|presidential primary|primary election|straw poll|volksentscheid|citizens' initiative|voting in|referendums in|feme murders|murder|homicide|killing|shooting|shootout|kidnapping|abduction|robbery|burglary|lynching|suicide|assault|hijacking|hostage|stabbing|poisoning|arson|fraud|scandal|official trip|state funeral|funeral|wedding|election|by-election|tournament|championship|season|match|race|cup|league|award|ceremony|concert|tour|album|film|episode|exhibition match|grand prix|marathon|regatta|olympic|paralympic|games|contest|pageant|conference call)\b/i;
 const REGLAS=[
  ['economia',/\b(financial|economic|stock market|market crash|bank run|banking|bubble|bankruptcy|trade|depression|hyperinflation|embargo|tariff|monetary|recession|sovereign default|nationalization|privatization|panic of)\b/i],
- ['desastres',/\b(earthquake|flood|fire|wildfire|famine|epidemic|pandemic|outbreak|eruption|tsunami|landslide|avalanche|storm|hurricane|cyclone|typhoon|tornado|drought|disaster|accident|shipwreck|sinking|crash|collapse|explosion|derailment|stampede|heat wave|blizzard|plague|cholera|smallpox|mudslide|meteor|impact event|catastrophe|shipwrecking|maritime incident|mine disaster)\b/i],
- ['guerras',/\b(battle|siege|war|campaign|military|invasion|raid|massacre|genocide|conquest|offensive|crusade|uprising|bombing|attack|terrorist|naval|skirmish|mutiny|insurgency|blockade|armed|combat|pogrom|rebellion|revolt|insurrection|ambush|landing operation|occupation|annexation by force|ethnic cleansing|expulsion of|conflict|hostilities|ceasefire|armistice|surrender|capitulation|engagement|dogfight|action of|sortie|incursion|expedition against|punitive|series of wars|sack of|sack)\b/i],
+ ['desastres',/\b(earthquake|flood|fire|conflagration|wildfire|famine|epidemic|pandemic|outbreak|eruption|tsunami|landslide|avalanche|storm|hurricane|cyclone|typhoon|tornado|drought|disaster|accident|shipwreck|sinking|crash|collapse|explosion|derailment|stampede|heat wave|blizzard|plague|cholera|smallpox|mudslide|meteor|impact event|catastrophe|shipwrecking|maritime incident|mine disaster)\b/i],
+ ['guerras',/\b(battle|siege|war|campaign|military|nuclear weapons test\w*|nuclear test\w*|invasion|raid|massacre|genocide|conquest|offensive|crusade|uprising|bombing|attack|terrorist|naval|skirmish|mutiny|insurgency|blockade|armed|combat|pogrom|rebellion|revolt|insurrection|ambush|landing operation|occupation|annexation by force|ethnic cleansing|expulsion of|conflict|hostilities|ceasefire|armistice|surrender|capitulation|engagement|dogfight|action of|sortie|incursion|expedition against|punitive|series of wars|sack of|sack)\b/i],
  ['exploracion',/\b(expedition|voyage|exploration|circumnavigation|journey|crossing|first ascent|ascent|landing|discovery of|contact|settlement|colonization)\b/i],
  ['ciencia',/\b(discovery|spaceflight|space mission|launch|eclipse|invention|experiment|observation|transit of|comet|scientific|nuclear test|flight|aviation first)\b/i],
  ['religion',/\b(council|synod|schism|pilgrimage|canonization|reformation|conclave|excommunication|religious|missionary|crusade|hajj|revival|papal)\b/i],
