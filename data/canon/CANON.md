@@ -107,7 +107,13 @@ toda fuera de Europa, porque la tabla de cobertura por siglos lo dejaba claro:
 en el siglo XIII el fondo tiene 743 pines en Europa y 15 en toda América, y
 Wikidata no puede dar más, porque son sociedades sin fechas al año; cada
 entrada lleva su "fecha aproximada". Con las seis, 3.271 entradas (649
-personas) y 3.906 pines; el conjunto, 68.510.
+personas) y 3.906 pines. La séptima (`canon_17_vitales2.js`, 68 hechos) salió
+de una segunda lista de control, esta vez estricta (ver abajo): batallas europeas
+que las cuotas habían dejado al fondo (Termópilas, Crécy, Leipzig, Sedán,
+Dunkerque, El Alamein, Kursk…), Nagasaki, Nahavand, Siffin, el Éxodo, y una
+veintena de ciencia y cultura (el daguerrotipo, el modelo de Bohr, la Gioconda,
+los Beatles, Deep Blue). Con las siete, 3.339 entradas y 3.974 pines; el
+conjunto, 68.536.
 
 ## La lista de control (`vitales.js`)
 
@@ -121,6 +127,15 @@ pacto de Poona, la Declaración de Arusha…) no tienen artículo en la Wikipedi
 español: `verifica_wiki.js` las lista y la ficha pasa al artículo en inglés.
 Ninguna entrada está revisada por una persona todavía
 (`revisado:null`); la app lo muestra así.
+
+### La lista estricta (`vitales_estrictos.js`)
+
+`vitales.js` pide "al menos uno de estos por año", y así 1942 pasaba con
+Stalingrado aunque faltara El Alamein. `vitales_estrictos.js` comprueba 363
+hechos uno a uno, cada uno por su nombre y su año, solo en el canon (el fondo
+no cuenta: lo que importa es lo que se ve sin acercarse). La acción de GitHub la
+corre después de la otra; si falta uno, el push falla. Para añadir un
+imprescindible: una línea `[año, tolerancia, /regex/]`.
 
 ## Esquema de una entrada del canon
 
