@@ -112,8 +112,14 @@ de una segunda lista de control, esta vez estricta (ver abajo): batallas europea
 que las cuotas habían dejado al fondo (Termópilas, Crécy, Leipzig, Sedán,
 Dunkerque, El Alamein, Kursk…), Nagasaki, Nahavand, Siffin, el Éxodo, y una
 veintena de ciencia y cultura (el daguerrotipo, el modelo de Bohr, la Gioconda,
-los Beatles, Deep Blue). Con las siete, 3.339 entradas y 3.974 pines; el
-conjunto, 68.536.
+los Beatles, Deep Blue). La octava (`canon_18_vitales3.js`, 56) salió de
+revisar la lista estricta por los temas que miraba menos (instituciones,
+economía, medicina, medio ambiente, espacio, deporte, mujeres, trabajo):
+la Sociedad de Naciones, la OMS, la OPEP, Yellowstone, Kioto, la Mir, Múnich
+1972, la CEDAW, Roe contra Wade…, más una treintena de Asia y África
+anteriores a 1500 (Gajah Mada, Samarra, Alamut, Nagarjuna, Madhava, Sima
+Guang, Kim Yushin). Con las ocho, 3.380 entradas (661 personas) y 4.026
+pines; el conjunto, 68.555.
 
 ## La lista de control (`vitales.js`)
 
@@ -131,7 +137,7 @@ Ninguna entrada está revisada por una persona todavía
 ### La lista estricta (`vitales_estrictos.js`)
 
 `vitales.js` pide "al menos uno de estos por año", y así 1942 pasaba con
-Stalingrado aunque faltara El Alamein. `vitales_estrictos.js` comprueba 363
+Stalingrado aunque faltara El Alamein. `vitales_estrictos.js` comprueba 493
 hechos uno a uno, cada uno por su nombre y su año, solo en el canon (el fondo
 no cuenta: lo que importa es lo que se ve sin acercarse). La acción de GitHub la
 corre después de la otra; si falta uno, el push falla. Para añadir un
